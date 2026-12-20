@@ -43,7 +43,7 @@ export async function runCrtAnalysis(
   ].join("\n");
 
   const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
+    model: "gemini-3.5-flash-lite",
     contents: userPrompt,
     config: {
       systemInstruction: CRT_SYSTEM_PROMPT,
