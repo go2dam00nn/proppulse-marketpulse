@@ -1,4 +1,19 @@
-const STORAGE_KEYS = {
+getElementById("settings-saved-msg").textContent = "Settings saved.";
+    setTimeout(() => (document.getElementById("settings-saved-msg").textContent = ""), 2500);
+  });
+  document.getElementById("reset-demo-btn").addEventListener("click", () => {
+    saveJSON(STORAGE_KEYS.settings, DEFAULT_SETTINGS);
+    saveJSON(STORAGE_KEYS.trades, DEFAULT_TRADES);
+    loadSettingsIntoForm();
+    renderTrades();
+    renderDashboard();
+  });
+}
+
+initEvents();
+loadSettingsIntoForm();
+renderTrades();
+renderJournal();const STORAGE_KEYS = {
   settings: "proppulse_settings_v2",
   trades: "proppulse_trades_v2",
   journal: "proppulse_journal_v2",
@@ -25,6 +40,11 @@ const MINDSET_OPTIONS = [
 
 let scanData = null;
 let selectedSession = "ALL";
+let intelView = "feed";
+let intelDir = "ALL";
+let intelClass = "ALL";
+let intelSort = "recent";
+let intelSearch = "";
 let tradeFilter = "all";
 let journalTab = "pre";
 let activeMindsetTags = new Set(["Focused", "Calm"]);
@@ -183,6 +203,7 @@ function renderDashboard() {
   document.getElementById("kpi-profit-pct").textContent = `${Math.max(0, st.profitProgressPct).toFixed(1)}%`;
   document.getElementById("kpi-profit-target").textContent = `Target: ${fmtMoney(settings.profitTarget)}`;
 
+  // Discipline
   const label = st.score >= 85 ? "Strong" : st.score >= 65 ? "Solid" : "Needs Improvement";
   document.getElementById("dash-discipline-pill").textContent = `${st.score} / 100 · ${label}`;
   const dBar = document.getElementById("dash-discipline-bar");
@@ -194,6 +215,7 @@ function renderDashboard() {
     ? st.deductions.map((d) => `<div class="alert-item alert-${d.level}">${d.text} <strong>(${d.pts}pts)</strong></div>`).join("")
     : `<div class="alert-item alert-green">No rule violations detected across your logged trades.</div>`;
 
+  // Risk Meters
   const maxDdPct = settings.maxDrawdownLimit ? (st.maxDdUsed / settings.maxDrawdownLimit) * 100 : 0;
   document.getElementById("risk-meters").innerHTML = [
     { name: "Daily Drawdown Used", val: `${fmtMoney(st.dailyLossUsed)} / ${fmtMoney(settings.dailyLossLimit)}`, pct: dailyPct, cls: dailyPct > 80 ? "bg-red" : "bg-green" },
@@ -251,6 +273,55 @@ function renderAssetCard(asset) {
   `;
 }
 
+
+function classifyAssetSignal(asset) {
+  const assetClass = asset.symbol === "XAU/USD" ? "COMMODITY" : asset.symbol === "QQQ" ? "FUTURES" : "STOCKS";
+  let dir = "NEU";
+  if (asset.isExhausted) {
+    dir = "WATCH";
+  } else if (asset.liquiditySweep) {
+    const bullish = (asset.sweeps || []).some((s) => s.direction === "bullish");
+    const bearish = (asset.sweeps || []).some((s) => s.direction === "bearish");
+    if (bullish && asset.priceLocation === "Discount") dir = "LONG";
+    else if (bearish && asset.priceLocation === "Premium") dir = "SHORT";
+    else dir = "WATCH";
+  } else if (asset.priceLocation === "Discount" || asset.priceLocation === "Premium") {
+    dir = "WATCH";
+  }
+  return { assetClass, dir };
+}
+
+function renderHeatmap(assets) {
+  const el = document.getElementById("intel-heatmap");
+  if (!el) return;
+  if (!assets.length) {
+    el.innerHTML = `<div class="muted">No asset signals match the current filter.</div>`;
+    return;
+  }
+  el.innerHTML = assets.map((asset) => {
+    const { assetClass, dir } = classifyAssetSignal(asset);
+    const tileCls = dir === "LONG" ? "heat-long" : dir === "SHORT" ? "heat-short" : "heat-watch";
+    const pct = Math.min(100, Math.max(0, Number(asset.atrExhaustionPct) || 0));
+    const barCls = asset.isExhausted ? "bg-red" : pct > 60 ? "bg-amber" : "bg-green";
+    return `
+      <div class="heat-tile ${tileCls}">
+        <div class="asset-top">
+          <div>
+            <div class="asset-name">${asset.label}</div>
+            <div class="muted small">${assetClass} · ${asset.priceLocation}</div>
+          </div>
+          <span class="badge ${dir === "LONG" ? "badge-trade" : dir === "SHORT" ? "badge-sit" : "badge-amber"}">${dir}</span>
+        </div>
+        <div class="heat-big">${pct}% <span class="muted small" style="font-weight:500;">ATR used</span></div>
+        <div class="progress-track"><div class="progress-fill ${barCls}" style="width:${pct}%"></div></div>
+        <div class="kv-row"><span class="kv-key">Sweep Active</span><strong>${asset.liquiditySweep ? "YES" : "NO"}</strong></div>
+        <div class="kv-row"><span class="kv-key">PDH / 50% EQ / PDL</span><span>${asset.pdh} / ${asset.dailyEquilibrium50} / ${asset.pdl}</span></div>
+        <div class="kv-row"><span class="kv-key">Prev 4H H / L</span><span>${asset.prev4hHigh} / ${asset.prev4hLow}</span></div>
+      </div>
+    `;
+  }).join("");
+}
+
 function renderMarketData() {
   const statusPill = document.getElementById("scan-status-pill");
   const dashBadge = document.getElementById("dash-verdict-badge");
@@ -260,6 +331,7 @@ function renderMarketData() {
   const intelBanner = document.getElementById("intel-banner");
   const intelSubject = document.getElementById("intel-briefing-subject");
   const intelText = document.getElementById("intel-briefing-text");
+  const intelSentiment = document.getElementById("intel-sentiment-badge");
   const histBody = document.getElementById("intel-history-body");
 
   if (!scanData) return;
@@ -278,14 +350,55 @@ function renderMarketData() {
     ? "Schema preview · Run GitHub Action for live prices"
     : `${latest.session} · ${new Date(latest.fetchedAt).toLocaleString()}`;
 
-  const assets = latest?.assets || [];
-  const cardsHtml = assets.map(renderAssetCard).join("");
-  dashAssets.innerHTML = cardsHtml;
-  intelAssets.innerHTML = cardsHtml;
+  const allAssets = latest?.assets || [];
+  dashAssets.innerHTML = allAssets.map(renderAssetCard).join("");
+
+  // Sentiment badge in Market Intel header
+  if (intelSentiment) {
+    const dirs = allAssets.map((a) => classifyAssetSignal(a).dir);
+    if (isAwaiting) {
+      intelSentiment.className = "badge badge-amber";
+      intelSentiment.textContent = "AWAITING SCAN";
+    } else if (dirs.every((d) => d === "LONG")) {
+      intelSentiment.className = "badge badge-trade";
+      intelSentiment.textContent = "BULLISH";
+    } else if (dirs.every((d) => d === "SHORT")) {
+      intelSentiment.className = "badge badge-sit";
+      intelSentiment.textContent = "BEARISH";
+    } else {
+      intelSentiment.className = "badge badge-amber";
+      intelSentiment.textContent = "MIXED";
+    }
+  }
+
+  // Apply Market Intel search/direction/class/sort filters
+  const q = intelSearch.trim().toLowerCase();
+  let filteredAssets = allAssets.filter((asset) => {
+    const { assetClass, dir } = classifyAssetSignal(asset);
+    if (intelDir !== "ALL" && dir !== intelDir) return false;
+    if (intelClass !== "ALL" && assetClass !== intelClass) return false;
+    if (q) {
+      const hay = `${asset.symbol} ${asset.label} ${asset.priceLocation} ${assetClass} ${dir}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  if (intelSort === "impact") {
+    filteredAssets.sort((a, b) => (Number(b.atrExhaustionPct) || 0) - (Number(a.atrExhaustionPct) || 0));
+  } else if (intelSort === "move") {
+    filteredAssets.sort((a, b) => (Number(b.todayRange) || 0) - (Number(a.todayRange) || 0));
+  }
+
+  intelAssets.innerHTML = filteredAssets.length
+    ? filteredAssets.map(renderAssetCard).join("")
+    : `<div class="card muted">No signals match your current filters.</div>`;
+
+  renderHeatmap(filteredAssets);
 
   if (isAwaiting) {
     intelBanner.style.display = "block";
-    intelBanner.textContent = "Showing placeholder schema. Add TWELVE_DATA_API_KEY and GEMINI_API_KEY in GitHub Secrets and run the MarketPulse CRT Scanner workflow to populate live market levels.";
+    intelBanner.textContent = "Showing MarketPulse schema preview. Add TWELVE_DATA_API_KEY and GEMINI_API_KEY in GitHub Secrets and click ▶ Run Live Scan to populate live CRT signals.";
   } else {
     intelBanner.style.display = "none";
   }
@@ -299,14 +412,14 @@ function renderMarketData() {
   histBody.innerHTML = history.length
     ? history.map((h) => {
         const g = (h.assets || []).find((a) => a.symbol === "XAU/USD");
-        const q = (h.assets || []).find((a) => a.symbol === "QQQ");
+        const qAsset = (h.assets || []).find((a) => a.symbol === "QQQ");
         return `
           <tr>
             <td><strong>${h.session}</strong></td>
             <td class="muted">${new Date(h.fetchedAt).toLocaleString()}</td>
             <td><span class="badge ${h.verdict === "TRADE" ? "badge-trade" : "badge-sit"}">${h.verdict}</span></td>
             <td>${g ? `${g.priceLocation} · ${g.atrExhaustionPct}% ATR` : "—"}</td>
-            <td>${q ? `${q.priceLocation} · ${q.atrExhaustionPct}% ATR` : "—"}</td>
+            <td>${qAsset ? `${qAsset.priceLocation} · ${qAsset.atrExhaustionPct}% ATR` : "—"}</td>
           </tr>
         `;
       }).join("")
@@ -398,7 +511,7 @@ function switchView(viewName) {
 
 async function fetchLatestScan() {
   try {
-    const res = await fetch("./data/latest-scan.json", { cache: "no-store" });
+    const res = await fetch(`./data/latest-scan.json?t=${Date.now()}`, { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     scanData = await res.json();
   } catch {
@@ -426,6 +539,7 @@ function initEvents() {
     btn.addEventListener("click", () => switchView(btn.dataset.jump));
   });
 
+  // Session filter tabs
   document.getElementById("session-tabs").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-session]");
     if (!btn) return;
@@ -433,6 +547,49 @@ function initEvents() {
     document.querySelectorAll("#session-tabs .tab-chip").forEach((c) => c.classList.remove("active"));
     btn.classList.add("active");
     renderMarketData();
+  });
+
+  // Trade filter
+  
+  // Market Intel parity controls (FEED/HEATMAP/HISTORY, search, direction, class, sort, refresh)
+  document.getElementById("intel-view-tabs")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-iview]");
+    if (!btn) return;
+    intelView = btn.dataset.iview;
+    document.querySelectorAll("#intel-view-tabs .tab-chip").forEach((c) => c.classList.remove("active"));
+    btn.classList.add("active");
+    document.querySelectorAll(".intel-subview").forEach((sv) => sv.classList.remove("active"));
+    document.getElementById(`intel-subview-${intelView}`)?.classList.add("active");
+  });
+  document.getElementById("intel-dir-filters")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-dir]");
+    if (!btn) return;
+    intelDir = btn.dataset.dir;
+    document.querySelectorAll("#intel-dir-filters .tab-chip").forEach((c) => c.classList.remove("active"));
+    btn.classList.add("active");
+    renderMarketData();
+  });
+  document.getElementById("intel-class-filters")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-class]");
+    if (!btn) return;
+    intelClass = btn.dataset.class;
+    document.querySelectorAll("#intel-class-filters .tab-chip").forEach((c) => c.classList.remove("active"));
+    btn.classList.add("active");
+    renderMarketData();
+  });
+  document.getElementById("intel-search")?.addEventListener("input", (e) => {
+    intelSearch = e.target.value;
+    renderMarketData();
+  });
+  document.getElementById("intel-sort")?.addEventListener("change", (e) => {
+    intelSort = e.target.value;
+    renderMarketData();
+  });
+  document.getElementById("refresh-scan-btn")?.addEventListener("click", async () => {
+    const btn = document.getElementById("refresh-scan-btn");
+    btn.textContent = "↻ Refreshing...";
+    await fetchLatestScan();
+    btn.textContent = "↻ Refresh Scan";
   });
 
   document.getElementById("trade-filter-group").addEventListener("click", (e) => {
@@ -444,6 +601,7 @@ function initEvents() {
     renderTrades();
   });
 
+  // Delete trade
   document.getElementById("trades-table-body").addEventListener("click", (e) => {
     const btn = e.target.closest("[data-delete-trade]");
     if (!btn) return;
@@ -453,6 +611,7 @@ function initEvents() {
     renderDashboard();
   });
 
+  // Export CSV
   document.getElementById("export-csv-btn").addEventListener("click", () => {
     const rows = [["Date", "Symbol", "Direction", "Session", "PnL", "Notes"]];
     getTrades().forEach((t) => rows.push([t.date, t.symbol, t.direction, t.session, t.pnl, `"${(t.notes || "").replaceAll('"', '""')}"`]));
@@ -463,6 +622,7 @@ function initEvents() {
     a.click();
   });
 
+  // Modal
   const modal = document.getElementById("trade-modal");
   const openModal = () => {
     document.getElementById("tr-date").value = new Date().toISOString().slice(0, 10);
@@ -491,6 +651,7 @@ function initEvents() {
     renderDashboard();
   });
 
+  // Journal
   document.querySelectorAll("[data-jtab]").forEach((btn) => {
     btn.addEventListener("click", () => {
       journalTab = btn.dataset.jtab;
@@ -525,6 +686,7 @@ function initEvents() {
     setTimeout(() => (document.getElementById("journal-saved-msg").textContent = ""), 2500);
   });
 
+  // Settings
   document.getElementById("save-settings-btn").addEventListener("click", () => {
     saveJSON(STORAGE_KEYS.settings, {
       startingBalance: Number(document.getElementById("set-balance").value),
@@ -534,21 +696,7 @@ function initEvents() {
       consistencyLimitPct: Number(document.getElementById("set-consistency").value),
     });
     renderDashboard();
-    document.getElementById("settings-saved-msg").textContent = "Settings saved.";
-    setTimeout(() => (document.getElementById("settings-saved-msg").textContent = ""), 2500);
-  });
-  document.getElementById("reset-demo-btn").addEventListener("click", () => {
-    saveJSON(STORAGE_KEYS.settings, DEFAULT_SETTINGS);
-    saveJSON(STORAGE_KEYS.trades, DEFAULT_TRADES);
-    loadSettingsIntoForm();
-    renderTrades();
-    renderDashboard();
-  });
-}
-
-initEvents();
-loadSettingsIntoForm();
-renderTrades();
-renderJournal();
+    document.
 renderDashboard();
 fetchLatestScan();
+
