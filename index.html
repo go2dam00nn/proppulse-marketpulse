@@ -141,47 +141,107 @@
         </div>
       </section>
 
-      <!-- VIEW: MARKET INTEL (CRT) -->
+            <!-- VIEW: MARKET INTEL (CRT + BASE44 PARITY) -->
       <section class="view" id="view-market">
         <div class="card">
           <div class="card-header">
             <div>
-              <div class="card-title">Live CRT Session Briefing</div>
+              <div class="card-title">
+                MarketPulse · Live AI Market Signals
+                <span class="badge badge-amber" id="intel-sentiment-badge" style="margin-left:8px;">PENDING</span>
+              </div>
               <div class="card-sub" id="intel-meta">Powered by Twelve Data + Gemini 2.5 Flash via GitHub Actions</div>
             </div>
+            <div class="topbar-actions">
+              <button class="btn btn-secondary" id="refresh-scan-btn" type="button">↻ Refresh Scan</button>
+              <a class="btn btn-primary" href="https://github.com/go2dam00nn/proppulse-marketpulse/actions" target="_blank" rel="noopener" style="text-decoration:none;">▶ Run Live Scan</a>
+            </div>
+          </div>
+
+          <div id="intel-banner" class="notice-banner" style="display: none;"></div>
+
+          <!-- View Tabs: FEED / HEATMAP / HISTORY -->
+          <div class="intel-toolbar">
+            <div class="pill-group" id="intel-view-tabs">
+              <button class="tab-chip active" data-iview="feed">FEED</button>
+              <button class="tab-chip" data-iview="heatmap">HEATMAP</button>
+              <button class="tab-chip" data-iview="history">HISTORY</button>
+            </div>
             <div class="pill-group" id="session-tabs">
-              <button class="tab-chip active" data-session="ALL">ALL</button>
+              <button class="tab-chip active" data-session="ALL">ALL SESSIONS</button>
               <button class="tab-chip" data-session="ASIA">ASIA</button>
               <button class="tab-chip" data-session="LONDON">LONDON</button>
               <button class="tab-chip" data-session="NYSE">NYSE</button>
             </div>
           </div>
-          <div id="intel-banner" class="notice-banner" style="display: none;"></div>
+
+          <!-- Search & Filters (matching Base44 Market Intel) -->
+          <div class="intel-filters">
+            <input type="text" id="intel-search" class="input" placeholder="Search assets, levels, headlines..." />
+            <div class="filter-row">
+              <div class="pill-group" id="intel-dir-filters">
+                <button class="tab-chip active" data-dir="ALL">ALL</button>
+                <button class="tab-chip" data-dir="LONG">▲ LONG</button>
+                <button class="tab-chip" data-dir="SHORT">▼ SHORT</button>
+                <button class="tab-chip" data-dir="WATCH">• WATCH</button>
+                <button class="tab-chip" data-dir="NEU">— NEU</button>
+              </div>
+              <select id="intel-sort" class="input input-inline" aria-label="Sort signals">
+                <option value="recent">Sort: Recent</option>
+                <option value="impact">Sort: Impact (ATR%)</option>
+                <option value="move">Sort: Δ Move</option>
+              </select>
+            </div>
+            <div class="pill-group" id="intel-class-filters">
+              <button class="tab-chip active" data-class="ALL">ALL</button>
+              <button class="tab-chip" data-class="COMMODITY">COMMODITY</button>
+              <button class="tab-chip" data-class="FUTURES">FUTURES</button>
+              <button class="tab-chip" data-class="STOCKS">STOCKS</button>
+              <button class="tab-chip" data-class="CRYPTO">CRYPTO</button>
+              <button class="tab-chip" data-class="OPTIONS">OPTIONS</button>
+              <button class="tab-chip" data-class="MACRO">MACRO</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SUBVIEW: FEED -->
+        <div id="intel-subview-feed" class="intel-subview active">
           <div class="asset-full-grid" id="intel-assets"></div>
+          <div class="card" style="margin-top:16px;">
+            <div class="card-title">Gemini 4-Point CRT Briefing</div>
+            <div class="card-sub" id="intel-briefing-subject">Latest automated analysis</div>
+            <pre class="briefing-box" id="intel-briefing-text">No live scan committed yet. Add your secrets in GitHub and run the "MarketPulse CRT Scanner" workflow from the Actions tab.</pre>
+          </div>
         </div>
 
-        <div class="card">
-          <div class="card-title">Gemini 4-Point CRT Briefing</div>
-          <div class="card-sub" id="intel-briefing-subject">Latest automated analysis</div>
-          <pre class="briefing-box" id="intel-briefing-text">No live scan committed yet. Add your secrets in GitHub and run the "MarketPulse CRT Scanner" workflow from the Actions tab.</pre>
+        <!-- SUBVIEW: HEATMAP -->
+        <div id="intel-subview-heatmap" class="intel-subview">
+          <div class="card">
+            <div class="card-title">HTF Range &amp; ATR Exhaustion Heatmap</div>
+            <div class="card-sub">Visual view of Premium/Discount location, Sweep status, and Today's Range vs. 14-day ATR (80% exhaustion threshold)</div>
+            <div class="heatmap-grid" id="intel-heatmap"></div>
+          </div>
         </div>
 
-        <div class="card">
-          <div class="card-title">Scan History</div>
-          <div class="card-sub">Recent Asia / London / NYSE verdicts stored in <code>data/latest-scan.json</code></div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Session</th>
-                  <th>Timestamp (UTC)</th>
-                  <th>Verdict</th>
-                  <th>XAU/USD</th>
-                  <th>QQQ (NQ Proxy)</th>
-                </tr>
-              </thead>
-              <tbody id="intel-history-body"></tbody>
-            </table>
+        <!-- SUBVIEW: HISTORY -->
+        <div id="intel-subview-history" class="intel-subview">
+          <div class="card">
+            <div class="card-title">Scan History</div>
+            <div class="card-sub">Recent Asia / London / NYSE verdicts stored in <code>data/latest-scan.json</code></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Session</th>
+                    <th>Timestamp (UTC)</th>
+                    <th>Verdict</th>
+                    <th>XAU/USD</th>
+                    <th>QQQ (NQ Proxy)</th>
+                  </tr>
+                </thead>
+                <tbody id="intel-history-body"></tbody>
+              </table>
+            </div>
           </div>
         </div>
       </section>
