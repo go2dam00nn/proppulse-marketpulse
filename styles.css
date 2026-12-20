@@ -527,3 +527,43 @@ th {
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-2, .asset-mini-grid, .asset-full-grid { grid-template-columns: 1fr; }
 }
+/* Market Intel Parity Additions */
+.intel-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.intel-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.filter-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.intel-subview { display: none; }
+.intel-subview.active { display: block; }
+.heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+.heat-tile {
+  border-radius: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+}
+.heat-tile.heat-long { border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.08); }
+.heat-tile.heat-short { border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.08); }
+.heat-tile.heat-watch { border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.08); }
+.heat-big { font-size: 28px; font-weight: 800; margin: 6px 0; }
+@media (max-width: 960px) { .heatmap-grid { grid-template-columns: 1fr; } }
