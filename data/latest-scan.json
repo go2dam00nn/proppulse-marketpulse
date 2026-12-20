@@ -1,0 +1,47 @@
+{
+  "status": "awaiting_first_scan",
+  "latest": {
+    "session": "ASIA",
+    "verdict": "PENDING",
+    "fetchedAt": "2026-12-19T00:00:00.000Z",
+    "subject": "[ASIA] MarketPulse Verdict: PENDING (Configure GitHub Secrets)",
+    "briefing": "Awaiting your first live GitHub Actions run.\n\n1. Push this repo to GitHub.\n2. Add TWELVE_DATA_API_KEY and GEMINI_API_KEY (plus optional RESEND_API_KEY, ALERT_TO_EMAIL, ALERT_FROM_EMAIL) in Settings -> Secrets and variables -> Actions.\n3. Open the Actions tab and run \"MarketPulse CRT Scanner\" manually to populate live data/latest-scan.json.",
+    "assets": [
+      {
+        "symbol": "XAU/USD",
+        "label": "Gold (XAU/USD)",
+        "currentPrice": "—",
+        "pdh": "—",
+        "pdl": "—",
+        "dailyEquilibrium50": "—",
+        "priceLocation": "PENDING",
+        "prev4hHigh": "—",
+        "prev4hLow": "—",
+        "todayRange": "—",
+        "atr14": "—",
+        "atrExhaustionPct": 0,
+        "isExhausted": false,
+        "liquiditySweep": false,
+        "sweeps": []
+      },
+      {
+        "symbol": "QQQ",
+        "label": "NQ (QQQ proxy)",
+        "currentPrice": "—",
+        "pdh": "—",
+        "pdl": "—",
+        "dailyEquilibrium50": "—",
+        "priceLocation": "PENDING",
+        "prev4hHigh": "—",
+        "prev4hLow": "—",
+        "todayRange": "—",
+        "atr14": "—",
+        "atrExhaustionPct": 0,
+        "isExhausted": false,
+        "liquiditySweep": false,
+        "sweeps": []
+      }
+    ]
+  },
+  "history": []
+}
