@@ -1,1 +1,66 @@
+name: MarketPulse CRT Scanner
+
+permissions:
+  contents: write
+
+on:
+  schedule:
+    # Asia session (~19:00 ET / 00:00 UTC)
+    - cron: "0 0 * * 1-5"
+    # London session (~02:00 ET / 07:00 UTC)
+    - cron: "0 7 * * 1-5"
+    # NYSE session (~08:30 ET / 13:30 UTC)
+    - cron: "30 13 * * 1-5"
+  workflow_dispatch:
+    inputs:
+      session:
+        description: "Session label override"
+        required: true
+        type: choice
+        default: AUTO
+        options:
+          - AUTO
+          - ASIA
+          - LONDON
+          - NYSE
+
+jobs:
+  run-crt-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install scanner dependencies
+        working-directory: scanner
+        run: npm install --no-audit --no-fund
+
+      - name: Run MarketPulse CRT scan
+        working-directory: scanner
+        env:
+          TWELVE_DATA_API_KEY: ${{ secrets.TWELVE_DATA_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          ALERT_TO_EMAIL: ${{ secrets.ALERT_TO_EMAIL }}
+          ALERT_FROM_EMAIL: ${{ secrets.ALERT_FROM_EMAIL }}
+          SESSION: ${{ github.event_name == 'workflow_dispatch' && inputs.session != 'AUTO' && inputs.session || (github.event.schedule == '0 0 * * 1-5' && 'ASIA' || (github.event.schedule == '0 7 * * 1-5' && 'LONDON' || (github.event.schedule == '30 13 * * 1-5' && 'NYSE' || ''))) }}
+        run: npm run scan
+
+      - name: Commit updated data/latest-scan.json
+        run: |
+          if git diff --quiet data/latest-scan.json; then
+            echo "No changes to data/latest-scan.json"
+            exit 0
+          fi
+          git config [invalid URL] "github-actions[bot]"
+          git config [invalid URL] "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/latest-scan.json
+          git commit -m "chore: update MarketPulse CRT scan [skip ci]"
+          git push
 
