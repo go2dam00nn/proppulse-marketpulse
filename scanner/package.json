@@ -1,0 +1,22 @@
+{
+  "name": "marketpulse-crt-scanner",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone CRT (Candle Range Theory) market scanner powered by Twelve Data, Gemini, Resend, and GitHub Actions.",
+  "scripts": {
+    "scan": "tsx src/runScan.ts",
+    "scan:asia": "SESSION=ASIA tsx src/runScan.ts",
+    "scan:london": "SESSION=LONDON tsx src/runScan.ts",
+    "scan:nyse": "SESSION=NYSE tsx src/runScan.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  }
+}
